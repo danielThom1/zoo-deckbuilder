@@ -428,6 +428,7 @@ func end_day() -> void:
 			p.night_report["prestige"] = pts
 			if k == 0:
 				p.annonce("prestige", {"effet": "+%d de réputation" % int(pts)})
+				p.compter("nuits_premier")
 	# Plan de relance : les joueurs derrière le premier paient moins cher ce soir (GameState.remise_relance)
 	for p in players:
 		var remise := p.remise_relance()

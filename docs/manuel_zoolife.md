@@ -466,7 +466,7 @@ Certaines box et certains opérateurs (connexion 4G/5G, fibre en « IP partagée
 
 **À faire le jour où le jeu a son numéro Steam** :
 1. Dans `data/steam.json`, remplacer 480 par le numéro et mettre `actif` à `true`.
-2. Dans Steamworks, onglet Stats & Achievements, déclarer les 12 succès avec ces noms d'API, un titre et une description en français et en anglais, et deux icônes 256 × 256 (obtenu et grisé) :
+2. Dans Steamworks, onglet Stats & Achievements, déclarer les 38 succès avec ces noms d'API, un titre et une description en français et en anglais, et deux icônes 256 × 256 (obtenu et grisé) :
 
 | Nom d'API | Succès | Condition |
 |---|---|---|
@@ -482,6 +482,32 @@ Certaines box et certains opérateurs (connexion 4G/5G, fibre en « IP partagée
 | `ZL_COLLECTION_10` | Collectionneur | 10 espèces différentes |
 | `ZL_COLLECTION_TOUTES` | Arche de ZooLife | Toutes les espèces |
 | `ZL_LEGENDE` | Légende vivante | Un collaborateur au niveau 6 |
+| `ZL_CONSEIL` | Conseil d'administration | Gagner 5 parties |
+| `ZL_PDG` | Président-directeur général | Gagner 20 parties |
+| `ZL_DIFFICILE` | Direction générale | Gagner contre des IA en Difficile |
+| `ZL_FUSION` | Fusion-acquisition | Gagner en multijoueur contre un humain |
+| `ZL_OPA` | OPA hostile | Gagner avec 40 points d'avance |
+| `ZL_RELANCE` | Plan de relance | Gagner après avoir été dernier au jour 6 |
+| `ZL_MENAGERIE` | Ménagerie | 8 animaux dans un zoo |
+| `ZL_RARES` | Le rare, ça se paie | 3 animaux rares dans un zoo |
+| `ZL_MONOCULTURE` | Monoculture | 6 espèces du même continent |
+| `ZL_FOULE` | Bain de foule | 200 visiteurs en une journée |
+| `ZL_JARDIN` | Jardin à la française | 12 décorations |
+| `ZL_CERTIFIE` | Certifié conforme | Les 3 labels |
+| `ZL_ATTRACTIONS` | Parc d'attractions | Boutique, Snack et Kiosque tenus le même jour |
+| `ZL_TERRIEN` | Propriétaire terrien | Une enceinte de 600 cases |
+| `ZL_EXPANSION` | Expansion éclair | Camp niveau 3 avant le jour 6 |
+| `ZL_PANTHEON` | Panthéon | 2 collaborateurs légendaires |
+| `ZL_RH` | Ressources inhumaines | 5 licenciements dans une partie |
+| `ZL_EFFECTIF` | Effectif pléthorique | 14 collaborateurs |
+| `ZL_PERSONNEL` | Tout le personnel | Les 40 personnages recrutés |
+| `ZL_MAIRE` | Ami du maire | Premier en influence 5 nuits |
+| `ZL_PRESSE` | Presse à scandale | Un rival licencié par votre Journaliste |
+| `ZL_BONNE_AFFAIRE` | Bonne affaire | 3 contrats au Bureau des acquisitions |
+| `ZL_PEPINIERE` | Pépinière | 6 naissances en Gestion libre |
+| `ZL_HABITUE` | Habitué du comité | Le défi de la semaine 4 semaines |
+| `ZL_TOP10` | Top 10 | Top 10 d'un défi en ligne |
+| `ZL_ESSAI` | Période d'essai validée | Finir le tutoriel |
 
 3. Publier les succès dans Steamworks (bouton « Publish »).
 

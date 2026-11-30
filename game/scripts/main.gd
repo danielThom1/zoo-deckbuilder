@@ -3014,6 +3014,10 @@ func _envoyer_score() -> void:
 		end_root.rafraichir()
 	var r: Dictionary = await c.soumettre(mt, game.index)
 	bilan_fin["en_ligne"] = ("Classement en ligne : " + Classement.texte_rang(r) + ".") if not r.is_empty() else c.erreur
+	if r.get("rang") != null and int(r["rang"]) >= 1 and int(r["rang"]) <= 10:
+		var nom := Statistiques.debloquer("top10")
+		if nom != "":
+			bilan_fin["en_ligne"] += " Succès débloqué : %s." % nom
 	c.queue_free()
 	if end_root:
 		end_root.rafraichir()

@@ -351,6 +351,8 @@ func _clic_suivant() -> void:
 		texte.visible_ratio = 1.0
 		return
 	if etape.has("fin"):
+		if not m.args.has("tuto-auto") and not m.args.has("shot"):  # les essais automatiques n'écrivent rien
+			Statistiques.debloquer("essai")
 		m._restart("menu")
 		return
 	_etape_suivante()

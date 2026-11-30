@@ -168,6 +168,14 @@ var achat_jour_fait := false  # contrat acheté aujourd'hui au Bureau des acquis
 var journal_bonus: Array = []  # bonus de nuit choisis (étude)
 var objectifs_faits := {}  # identifiant d'objectif -> jour où il a été rempli
 var record_visiteurs := 0  # le plus de visiteurs entrés en une journée
+## Compteurs pour les succès (Statistiques) : licenciements, nuits_premier, achats_bureau, accusations, camp3_jour,
+## attractions (Boutique, Snack et Kiosque tenus le même jour). Ils ne servent à aucune règle.
+var compteurs := {}
+var _postes_du_jour := {}
+
+
+func compter(cle: String, n := 1) -> void:
+	compteurs[cle] = int(compteurs.get(cle, 0)) + n
 var presse_jours := 0  # jours de mauvaise presse restants (article d'un Journaliste rival)
 var vus := {}  # indice du rival -> cases dévoilées par le Journaliste
 var article_du_jour := false
@@ -624,6 +632,8 @@ func say(text: String) -> void:
 
 ## Réplique d'Hubert pour le joueur humain (bulle affichée par main.gd) ; une IA n'a que le message simple.
 func annonce(moment: String, args := {}, repli := "") -> void:
+	if moment in ["licenciement", "licenciement_cout"]:
+		compter("licenciements")
 	if mt.is_ai(index):
 		if repli != "":
 			say(repli)
@@ -1082,6 +1092,7 @@ func accuse_worker(w: Worker, carte_id: int) -> bool:
 	var cible_w: Worker = report_visibles(w).filter(func(o): return o.card.id == carte_id)[0]
 	var nom := cible_w.card.nom
 	rival.subir_accusation(cible_w, mt.names[index])
+	compter("accusations")
 	say("%s est accusé par votre Journaliste : %s l'a licencié." % [nom, mt.names[cible]])
 	version += 1
 	return true
@@ -1205,6 +1216,8 @@ func _update_worker(w: Worker, dt: float) -> void:
 				_set_path(w, w.task["tile"])
 			elif w.task["kind"] == "intendance":
 				_embellir(w, dt)
+			if w.tile() == w.task["tile"]:
+				_postes_du_jour[str(w.task.get("kind", ""))] = true
 			elif w.task["kind"] in ["shop", "ticket"]:
 				staffed_time[w.task["obj"]] = staffed_time.get(w.task["obj"], 0.0) + dt
 				if w.task["kind"] == "shop" and w.card.metier["id"] == "vendeur":
@@ -1643,6 +1656,8 @@ func _complete(s: Site) -> void:
 	var mur: bool = s.def_id() in ["cloture", "entree"]
 	var fermee_avant: bool = mur and not zoo_status()["interior"].is_empty()
 	s.done = true
+	if s.def_id() == "camp_n3" and not compteurs.has("camp3_jour"):
+		compteurs["camp3_jour"] = day
 	# Un enclos, un aménagement, ou l'enceinte qui se ferme (mur, entrée) : les animaux réservés peuvent arriver
 	if s.def_id() in ["enclos", "cloture", "entree"] or s.def.get("effet", {}).has("decor"):
 		version += 1  # l'enceinte est recalculée avant de vérifier les réservations
@@ -1794,6 +1809,9 @@ func start_next_day() -> void:
 
 
 func _end_day_player() -> void:
+	if _postes_du_jour.has("shop") and _postes_du_jour.has("snack") and _postes_du_jour.has("kiosque"):
+		compteurs["attractions"] = 1
+	_postes_du_jour.clear()
 	var regles: Dictionary = data["workers"]["regles"]
 	var level_ups: Array[Card] = []
 	var legends: Array[String] = []
@@ -2103,6 +2121,7 @@ func achat_jour(def: Dictionary) -> bool:
 	market_contracts.erase(def)
 	contracts.append(def)
 	achat_jour_fait = true
+	compter("achats_bureau")
 	journal_contrats.append({"id": def["id"], "day": day})
 	mt._refresh_market(day, false)  # les rivaux retrouvent cinq contrats ce soir
 	annonce("achat_jour", {"animal": def["nom"]}, "Contrat acheté au Bureau des acquisitions : %s. Construisez-lui un enclos." % def["nom"])

@@ -22,6 +22,33 @@ const SUCCES := [
 	["collection_10", "Collectionneur", "Installer 10 espèces différentes, toutes parties confondues."],
 	["collection_toutes", "Arche de ZooLife", "Installer toutes les espèces au moins une fois."],
 	["legende", "Légende vivante", "Amener un collaborateur au niveau 6."],
+	# 01/12/2026 : 26 succès de plus (docs/propositions_succes.md)
+	["conseil", "Conseil d'administration", "Gagner 5 parties."],
+	["pdg", "Président-directeur général", "Gagner 20 parties."],
+	["difficile", "Direction générale", "Gagner une partie contre des IA en Difficile."],
+	["fusion", "Fusion-acquisition", "Gagner une partie multijoueur contre au moins un autre humain."],
+	["opa", "OPA hostile", "Gagner avec 40 points de réputation d'avance sur le deuxième."],
+	["relance", "Plan de relance", "Gagner après avoir été dernier au soir du jour 6."],
+	["menagerie", "Ménagerie", "Installer 8 animaux dans un même zoo."],
+	["rares", "Le rare, ça se paie", "Installer 3 animaux rares dans un même zoo."],
+	["monoculture", "Monoculture", "Réunir 6 espèces du même continent dans un même zoo."],
+	["foule", "Bain de foule", "Accueillir 200 visiteurs en une journée."],
+	["jardin", "Jardin à la française", "Poser 12 décorations de l'Intendance dans un même zoo."],
+	["certifie", "Certifié conforme", "Obtenir les 3 labels dans une même partie."],
+	["attractions", "Parc d'attractions", "Tenir la Boutique, le Snack et le Kiosque le même jour."],
+	["terrien", "Propriétaire terrien", "Fermer une enceinte de 600 cases."],
+	["expansion", "Expansion éclair", "Terminer le camp niveau 3 avant le jour 6."],
+	["pantheon", "Panthéon", "Avoir 2 collaborateurs légendaires dans une même partie."],
+	["rh", "Ressources inhumaines", "Licencier 5 collaborateurs dans une même partie."],
+	["effectif", "Effectif pléthorique", "Compter 14 collaborateurs dans l'équipe."],
+	["personnel", "Tout le personnel", "Recruter les 40 personnages, toutes parties confondues."],
+	["maire", "Ami du maire", "Être premier en influence 5 nuits dans une même partie."],
+	["presse", "Presse à scandale", "Faire licencier un collaborateur rival par votre Journaliste."],
+	["bonne_affaire", "Bonne affaire", "Acheter 3 contrats au Bureau des acquisitions dans une même partie."],
+	["pepiniere", "Pépinière", "Voir naître 6 petits dans une même partie en Gestion libre."],
+	["habitue", "Habitué du comité", "Jouer le défi de la semaine 4 semaines différentes."],
+	["top10", "Top 10", "Entrer dans le top 10 d'un défi en ligne."],
+	["essai", "Période d'essai validée", "Finir le tutoriel."],
 ]
 
 static var donnees := {}
@@ -174,7 +201,81 @@ static func _succes_obtenus(mt: Match, i: int, partie: Dictionary) -> Array:
 		out.append("collection_toutes")
 	if p.all_employees().any(func(c): return c.niveau >= 6):
 		out.append("legende")
+	# --- Succès du 01/12 ---
+	var victoires := 0
+	for cle in donnees["totaux"]:
+		victoires += int(donnees["totaux"][cle].get("victoires", 0))
+	if victoires >= 5:
+		out.append("conseil")
+	if victoires >= 20:
+		out.append("pdg")
+	if gagne:
+		var strats: Array = mt.params_replay.get("strategies", [])
+		if mt.defi == "" and strats.any(func(s): return s is Dictionary and float(s.get("argent_depart", 0)) >= 50.0):
+			out.append("difficile")
+		if not mt.params_replay.get("autres", []).is_empty():
+			out.append("fusion")
+		var second := 0.0
+		for k in mt.players.size():
+			if k != i:
+				second = maxf(second, mt.players[k].reputation())
+		if p.reputation() - second >= 40.0:
+			out.append("opa")
+		for row in mt.history:
+			if int(row[i]["day"]) == 6:
+				if range(row.size()).all(func(k): return k == i or float(row[k]["rep"]) > float(row[i]["rep"])):
+					out.append("relance")
+				break
+	var arrives_ := p.animals.filter(func(x): return x.arrived)
+	if arrives_.size() >= 8:
+		out.append("menagerie")
+	if arrives_.filter(func(x): return x.def["palier"] == "T3").size() >= 3:
+		out.append("rares")
+	if par_continent.values().any(func(n): return n >= 6):
+		out.append("monoculture")
+	if p.record_visiteurs >= 200:
+		out.append("foule")
+	if p.decorations.size() >= 12:
+		out.append("jardin")
+	if p.labels_owned.size() >= 3:
+		out.append("certifie")
+	if int(p.compteurs.get("attractions", 0)) > 0:
+		out.append("attractions")
+	if p.zoo_status().get("interior", {}).size() >= 600:
+		out.append("terrien")
+	if p.compteurs.has("camp3_jour") and int(p.compteurs["camp3_jour"]) < 6:
+		out.append("expansion")
+	if p.all_employees().filter(func(c): return c.niveau >= 6).size() >= 2:
+		out.append("pantheon")
+	if int(p.compteurs.get("licenciements", 0)) >= 5:
+		out.append("rh")
+	if p.all_employees().size() >= 14:
+		out.append("effectif")
+	if donnees["persos"].size() >= mt.data["personnages"].get("personnages", []).size() and donnees["persos"].size() >= 40:
+		out.append("personnel")
+	if int(p.compteurs.get("nuits_premier", 0)) >= 5:
+		out.append("maire")
+	if int(p.compteurs.get("accusations", 0)) >= 1:
+		out.append("presse")
+	if int(p.compteurs.get("achats_bureau", 0)) >= 3:
+		out.append("bonne_affaire")
+	if mt.mode == "cozy" and arrives_.reduce(func(n, a): return n + a.petits, 0) >= 6:
+		out.append("pepiniere")
+	if donnees["defis"].keys().filter(func(k): return str(k).begins_with("semaine_")).size() >= 4:
+		out.append("habitue")
 	return out
+
+
+## Succès obtenu hors de la fin de partie (rang au classement en ligne, tutoriel terminé). Renvoie son nom s'il est
+## nouveau, "" sinon.
+static func debloquer(id: String) -> String:
+	charger()
+	if donnees["succes"].has(id) or not SUCCES.any(func(x): return x[0] == id):
+		return ""
+	donnees["succes"][id] = Time.get_date_string_from_system()
+	sauver()
+	SteamZoo.debloquer(id)
+	return str(SUCCES.filter(func(x): return x[0] == id)[0][1])
 
 
 # --- La fenêtre -----------------------------------------------------------------
@@ -200,7 +301,11 @@ const RARETES := {"T1": ["rond", Color("9AA2AC"), "commun"], "T2": ["losange", C
 const CONTINENTS := [["Europe", "Europe"], ["Amerique", "Amérique"], ["Asie", "Asie"], ["Afrique", "Afrique"]]
 ## Code inscrit sur la médaille de chaque succès.
 const CODES_SUCCES := {"premiere": "1er", "reserve": "RN", "rapide": "J9", "ouverture": "J3", "sans_amenageur": "T0", "continent": "4×",
-	"monde": "4C", "famille": "+2", "defi_100": "100", "collection_10": "10", "collection_toutes": "40", "legende": "N6"}
+	"monde": "4C", "famille": "+2", "defi_100": "100", "collection_10": "10", "collection_toutes": "40", "legende": "N6",
+	"conseil": "5V", "pdg": "20V", "difficile": "DG", "fusion": "MJ", "opa": "+40", "relance": "↗", "menagerie": "8A",
+	"rares": "3R", "monoculture": "6C", "foule": "200", "jardin": "12", "certifie": "3L", "attractions": "BSK",
+	"terrien": "600", "expansion": "C3", "pantheon": "2L", "rh": "−5", "effectif": "14", "personnel": "40P",
+	"maire": "5N", "presse": "PR", "bonne_affaire": "3B", "pepiniere": "6P", "habitue": "4S", "top10": "10", "essai": "T"}
 const GRADES := [[60, "Membre du comité"], [30, "Directeur"], [15, "Directeur adjoint"], [3, "Cadre"], [0, "Stagiaire"]]
 
 var _donnees_jeu := {}
@@ -1337,10 +1442,21 @@ func _page_succes() -> void:
 	h.add_child(l)
 	var plus_proche := ""
 	var meilleur := -1.0
+	# 38 succès depuis le 01/12 : grille qui défile (12 tenaient sans défiler), au-dessus de la bulle d'Hubert
+	var defile := ScrollContainer.new()
+	defile.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	Composants.placer(corps, defile, Vector2(20, 58), Vector2(1230, 478))
+	var grille := GridContainer.new()
+	grille.columns = 4
+	grille.add_theme_constant_override("h_separation", 15)
+	grille.add_theme_constant_override("v_separation", 14)
+	defile.add_child(grille)
 	for k in SUCCES.size():
 		var s: Array = SUCCES[k]
 		var obtenu: bool = d["succes"].has(s[0])
-		var pos := Vector2(20 + (k % 4) * 309, 58 + (k / 4) * 162)
+		var case_ := Control.new()
+		case_.custom_minimum_size = Vector2(294, 140)
+		grille.add_child(case_)
 		var carte := PanelContainer.new()
 		var sb := UiTokens.panneau(UiTokens.PAPIER if obtenu else UiTokens.FOND_FENETRE, 10, 2 if obtenu else 0, 0, obtenu)
 		sb.content_margin_left = 14
@@ -1348,7 +1464,8 @@ func _page_succes() -> void:
 		sb.content_margin_top = 14
 		sb.content_margin_bottom = 12
 		carte.add_theme_stylebox_override("panel", sb)
-		Composants.placer(corps, carte, pos, Vector2(294, 146))
+		carte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		case_.add_child(carte)
 		if not obtenu:
 			# Le cadre en tirets couvre toute la carte : posé à côté d'elle, pas dans ses marges
 			var c := Composants.CadreTirets.new()
@@ -1356,7 +1473,8 @@ func _page_succes() -> void:
 			c.rayon = 10
 			var env := Control.new()
 			env.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			Composants.placer(corps, env, pos, Vector2(294, 146))
+			env.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			case_.add_child(env)
 			env.add_child(c)
 		var hh := HBoxContainer.new()
 		hh.add_theme_constant_override("separation", 12)
@@ -1386,7 +1504,7 @@ func _page_succes() -> void:
 				if f > meilleur and f < 1.0:
 					meilleur = f
 					plus_proche = s[1]
-	var phrase := "Douze succès, et le comité les compte tous. Commencez par le plus facile : gagner."
+	var phrase := "%d succès, et le comité les compte tous. Commencez par le plus facile : gagner." % SUCCES.size()
 	if n == SUCCES.size():
 		phrase = "Tous les succès. Le comité vous propose une médaille de plus : celle de la modestie."
 	elif plus_proche != "":
