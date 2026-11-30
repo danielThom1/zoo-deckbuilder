@@ -269,6 +269,7 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	if not vitrine_fond:
 		Reglages.appliquer_langue()
+		SteamZoo.demarrer()  # sans effet hors Steam (voir scripts/steam_zoo.gd)
 	# Les captures gardent la fenêtre demandée et restent muettes.
 	if not args.has("shot") and not args.has("tuto-auto"):
 		Reglages.appliquer_fenetre()

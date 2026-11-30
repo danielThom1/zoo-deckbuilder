@@ -1,0 +1,5 @@
+{
+"app_id": 480,
+"actif": false,
+"_note": "480 = Spacewar, le jeu de test de Valve. Mettre le numéro du jeu (Steamworks) et actif à true pour la version Steam. Voir scripts/steam_zoo.gd."
+}

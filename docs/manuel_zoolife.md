@@ -456,6 +456,37 @@ Certaines box et certains opérateurs (connexion 4G/5G, fibre en « IP partagée
 
 ## 13. Publication sur Steam
 
+### Intégration Steam : où on en est
+
+**Étape 1 faite (30/11/2026) : démarrage et succès.**
+- **Extension** : GodotSteam 4.24, version GDExtension, licence MIT, téléchargée depuis codeberg.org/godotsteam/godotsteam (seule la version Windows 64 bits est gardée), dans `game/addons/godotsteam/`. Elle apporte la bibliothèque de Valve `steam_api64.dll`, copiée seule à côté du `.exe` à l'export.
+- **Module** : `game/scripts/steam_zoo.gd` (`SteamZoo`). Au démarrage, si Steam est lancé et la couche activée, le jeu se connecte. Sinon, rien ne change : le jeu reste jouable hors Steam.
+- **Activation** : `game/data/steam.json`. `app_id` vaut 480 (Spacewar, le jeu de test de Valve) en attendant le vrai numéro, et `actif` vaut `false`. Tant que c'est le cas, un joueur qui a Steam ouvert n'apparaît pas « en train de jouer à Spacewar ». Pour les essais : `godot --path game -- --steam` ; `--sans-steam` coupe tout.
+- **Succès** : chacun des 12 succès devient un succès Steam nommé `ZL_<ID>`. Ils sont débloqués en même temps que dans les Statistiques, et ceux déjà obtenus hors Steam sont recopiés au démarrage.
+
+**À faire le jour où le jeu a son numéro Steam** :
+1. Dans `data/steam.json`, remplacer 480 par le numéro et mettre `actif` à `true`.
+2. Dans Steamworks, onglet Stats & Achievements, déclarer les 12 succès avec ces noms d'API, un titre et une description en français et en anglais, et deux icônes 256 × 256 (obtenu et grisé) :
+
+| Nom d'API | Succès | Condition |
+|---|---|---|
+| `ZL_PREMIERE` | Première concession | Gagner une partie |
+| `ZL_RESERVE` | Garde forestier | Gagner en Réserve naturelle |
+| `ZL_RAPIDE` | Promotion éclair | Gagner avant le jour 10 |
+| `ZL_OUVERTURE` | Portes ouvertes | Ouvrir son zoo au jour 3 ou avant |
+| `ZL_SANS_AMENAGEUR` | Le terrain tel qu'il est | Gagner sans Terrassier ni Paysagiste |
+| `ZL_CONTINENT` | Spécialiste | 4 espèces du même continent |
+| `ZL_MONDE` | Tour du monde | Des espèces de 4 continents |
+| `ZL_FAMILLE` | Heureux événement | 2 petits chez un même animal |
+| `ZL_DEFI_100` | Actionnaire satisfait | 100 de réputation dans un défi |
+| `ZL_COLLECTION_10` | Collectionneur | 10 espèces différentes |
+| `ZL_COLLECTION_TOUTES` | Arche de ZooLife | Toutes les espèces |
+| `ZL_LEGENDE` | Légende vivante | Un collaborateur au niveau 6 |
+
+3. Publier les succès dans Steamworks (bouton « Publish »).
+
+**Étapes suivantes** : multijoueur par Steam (salons, invitations d'amis, relais), sauvegarde dans le nuage (Auto-Cloud, réglée dans Steamworks : `sauvegarde.txt`, `statistiques.json`, `reglages.cfg`), puis mise en ligne des versions (SteamPipe).
+
 ### Avant la sortie
 **Indispensable**
 - **Une version anglaise.** Le chantier est important : il faut sortir les textes du code (`tr()` et fichiers de traduction de Godot), puis traduire en gardant l'humour d'Hubert. L'allemand, l'espagnol et le chinois peuvent suivre.

@@ -138,6 +138,7 @@ static func enregistrer(mt: Match, i: int) -> Dictionary:
 		if not donnees["succes"].has(s):
 			donnees["succes"][s] = partie["date"]
 			out["succes"].append(SUCCES.filter(func(x): return x[0] == s)[0][1])
+			SteamZoo.debloquer(s)  # sans effet hors Steam
 	sauver()
 	return out
 
