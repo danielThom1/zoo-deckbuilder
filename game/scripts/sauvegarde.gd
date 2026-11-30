@@ -91,7 +91,8 @@ static func ecrire_dans(m: Match, chemin: String) -> void:
 		ias.append(null if ai == null else {"strat": ai.strat, "zoo_rect": ai.zoo_rect, "target_rect": ai.target_rect, "expanded": ai.expanded, "entrance": ai.entrance,
 			"shop_rect": ai.shop_rect, "plans": ai.plans, "reserved": ai.reserved, "fence_tiles": ai.fence_tiles,
 			"agrandissements": ai.agrandissements, "agrandis": ai.agrandis, "agrandi_jour": ai.agrandi_jour, "agrandir_refus": ai.agrandir_refus,
-			"roster_kiosque": ai.roster_kiosque, "epargne": ai.epargne, "agence_voulue": ai.agence_voulue, "cabinet_voulu": ai.cabinet_voulu})
+			"roster_kiosque": ai.roster_kiosque, "epargne": ai.epargne, "agence_voulue": ai.agence_voulue, "cabinet_voulu": ai.cabinet_voulu,
+			"renouveles": ai.renouveles})
 	var d := {"version": VERSION, "seed": m.seed_value, "mode": m.mode, "defi": m.defi, "joueurs": joueurs, "ias": ias, "match": {"objectifs": m.objectifs, "day": m.day, "next_card_id": m.next_card_id, "perso_bag": m.perso_bag,
 		"names": Array(m.names), "market_workers": _cartes(m.market_workers), "market_contracts": m.market_contracts, "market_actions": _cartes(m.market_actions),
 		"current_event": m.current_event, "history": m.history, "rng": m.rng.state, "pas": m.pas,
@@ -266,6 +267,7 @@ static func charger(data: Dictionary, chemin := CHEMIN) -> Match:
 			ai.epargne = float(ia.get("epargne", 0.0))
 			ai.agence_voulue = bool(ia.get("agence_voulue", false))
 			ai.cabinet_voulu = bool(ia.get("cabinet_voulu", false))
+			ai.renouveles = ia.get("renouveles", [])
 			ai.entrance = ia["entrance"]
 			ai.shop_rect = ia["shop_rect"]
 			ai.plans = ia["plans"]

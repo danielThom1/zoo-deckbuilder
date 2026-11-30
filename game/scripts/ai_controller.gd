@@ -10,6 +10,7 @@ const SURPLUS_ARGENT := 30.0  # argent visé au-dessus du plancher de dépenses
 const BONUS_CIBLE := 1.6
 const MALUS_PALIER := 0.5
 const JOUR_SANS_ANIMAL := 3
+const RESERVE_RENOUVELLEMENT := 80.0  # argent gardé après un achat pour renouveler le marché (2 ou 3 vrais contrats)
 const JOUR_FIN_FAST_EXPAND := 5
 const PLANCHER_SANS_ANIMAL := 0.0  # sans recette, garder les salaires de demain ne sert à rien : une carte cédée les paie
 const EQUIPE_MINIMALE := 6
@@ -115,6 +116,7 @@ var roster_kiosque := false  # un Animateur dans l'équipe : le Kiosque dès l'o
 var epargne := 0.0  # argent mis de côté pour un contrat convoité, visible au marché
 var agence_voulue := false  # il a manqué un ouvrier précis : l'Agence d'intérim servira
 var cabinet_voulu := false  # la rangée n'avait personne d'utile : le Cabinet de recrutement servira
+var renouveles := []  # espèces achetées pour renouveler le marché, sans enclos possible (_renouveler_marche)
 
 
 func _init(the_match: Match, state: GameState, strategy: Dictionary) -> void:
@@ -566,7 +568,14 @@ func _sell_for(target: float) -> void:
 
 ## Ni animal ni contrat au bout de quelques jours : sans premier animal, il n'y aura jamais de recette.
 func _sans_animal() -> bool:
-	return g.animals.is_empty() and g.contracts.is_empty() and g.pending_installs.is_empty() and g.day >= JOUR_SANS_ANIMAL
+	return g.animals.is_empty() and _contrats_vivants().is_empty() and g.pending_installs.is_empty() and g.day >= JOUR_SANS_ANIMAL
+
+
+## Contrats en main, sauf ceux achetés pour renouveler le marché (ils n'ont pas d'enclos et ne doivent rien bloquer).
+func _contrats_vivants() -> Array:
+	if renouveles.is_empty():
+		return g.contracts
+	return g.contracts.filter(func(d): return not renouveles.has(d["id"]))
 
 
 ## Fast expand : le camp d'abord, mais pas au point de manquer la première semaine.
@@ -584,6 +593,33 @@ func _prix_premier_animal() -> float:
 			continue
 		prix = minf(prix, _money_cost(d))
 	return prix
+
+
+## Contrat à acheter pour renouveler le marché (le moins cher), ou vide si un contrat du marché est réalisable, si un
+## enclos attend déjà son animal ou si l'argent manque. (Essayé le 02/12 : le même achat au Bureau des acquisitions,
+## à moitié prix ; jamais déclenché, les IA bloquées n'ont pas les 22 pierres du Bureau.)
+func _a_renouveler() -> Dictionary:
+	if not _opt("renouveler") or zoo_rect.size == Vector2i.ZERO or _extending() or _walls_progress() < 1.0:
+		return {}
+	# Avec un animal, le zoo rapporte déjà : renouveler n'y a rien gagné en mesure (contrats inutiles en main).
+	if not g.animals.is_empty() and not strat.get("renouveler_avec_animaux", false):
+		return {}
+	if _contrats_vivants().any(func(d): return not _plan_enclosure(d).is_empty()):
+		return {}
+	var moins_cher := {}
+	var prix_min := INF
+	for d in g.market_contracts:
+		if g.has_species(d["id"]):
+			continue
+		if (_has_landscaper() or _natural_fit(d)) and (not _plan_enclosure(d).is_empty() or _can_extend_for(d)):
+			return {}  # un contrat réalisable est au marché : l'achat normal (ou l'épargne) s'en charge
+		var prix := _money_cost(d)
+		if g.contract_error(d) == "" and prix < prix_min:
+			prix_min = prix
+			moins_cher = d
+	if moins_cher.is_empty() or g.money - prix_min < _cash_floor() + RESERVE_RENOUVELLEMENT:
+		return {}
+	return moins_cher
 
 
 ## Vend l'or et le stock en trop pour pouvoir signer le contrat le moins cher ce soir.
@@ -863,8 +899,8 @@ func _night_contracts() -> void:
 	# Contrats (jusqu'à 2 par nuit, le 2e plus cher)
 	for attempt in 2:
 		# Le premier contrat oriente le choix de l'emplacement du zoo ; les suivants attendent que l'enceinte avance.
-		var first := zoo_rect.size == Vector2i.ZERO and g.contracts.is_empty()
-		var zoo_ok := zoo_rect.size != Vector2i.ZERO and (_walls_progress() >= 0.6 or g.contracts.is_empty())
+		var first := zoo_rect.size == Vector2i.ZERO and _contrats_vivants().is_empty()
+		var zoo_ok := zoo_rect.size != Vector2i.ZERO and (_walls_progress() >= 0.6 or _contrats_vivants().is_empty())
 		# Déjà deux contrats en main et un enclos qui n'avance pas : on finit d'abord ce qui est commencé (13/11 : une IA
 		# rachetait un contrat chaque soir sans bois ni pierre pour ses clôtures, et finissait avec 3 animaux en attente).
 		var en_retard := g.contracts.size() >= 2 and plans.any(func(p): return _plan_left(p) > 0)
@@ -903,6 +939,20 @@ func _night_contracts() -> void:
 					best = {}
 			if not best.is_empty() and g.buy_contract(best):
 				mt.log.append("%s achète le contrat %s." % [mt.names[g.index], best["nom"]])
+	_renouveler_marche()
+
+
+## Renouveler le marché (02/12) : aucun contrat du marché ne tient dans le parc, ni après un agrandissement, et l'argent
+## dort. Le marché ne change qu'aux achats : le contrat le moins cher est acheté sans enclos possible, sa place se
+## remplit d'une autre espèce (Réserve naturelle surtout : 3 IA sur 4 restaient à 0 avec 500 d'argent sur la carte
+## 569942, devant un marché figé dès la 4e nuit).
+func _renouveler_marche() -> void:
+	if g.contracts_tonight >= int(g.data["buildings"]["marche"]["contrats_par_nuit"]):
+		return
+	var moins_cher := _a_renouveler()
+	if not moins_cher.is_empty() and g.buy_contract(moins_cher):
+		renouveles.append(moins_cher["id"])
+		mt.log.append("%s achète le contrat %s pour renouveler le marché." % [mt.names[g.index], moins_cher["nom"]])
 
 
 ## Note d'un contrat : la réputation qu'il rapportera d'ici la fin de la partie, moins vite s'il vide la trésorerie.
@@ -2048,7 +2098,7 @@ func _extending() -> bool:
 func _can_extend_for(def: Dictionary) -> bool:
 	if not strat["agrandir"] or _extending() or zoo_rect.size == Vector2i.ZERO or _walls_progress() < 1.0:
 		return false
-	if g.contracts.any(func(d): return _plan_enclosure(d).is_empty()):
+	if _contrats_vivants().any(func(d): return _plan_enclosure(d).is_empty()):
 		return false
 	return not _extension_for(def).is_empty()
 
@@ -3270,7 +3320,7 @@ func _staff_posts() -> void:
 			if w.task.get("kind") in ["ticket", "shop", "snack", "kiosque"]:
 				w.task = {}
 				w.path.clear()
-	if g.animals.filter(func(a): return a.arrived).is_empty() and g.contracts.is_empty():
+	if g.animals.filter(func(a): return a.arrived).is_empty() and _contrats_vivants().is_empty():
 		return
 	# Guichet et boutique seulement zoo ouvert : avant, personne ne vient, et ces ouvriers manqueraient aux chantiers.
 	var open: bool = g.zoo_status()["open"] and g.attractiveness() > 0
