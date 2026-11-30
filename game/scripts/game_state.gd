@@ -1212,12 +1212,14 @@ func _update_worker(w: Worker, dt: float) -> void:
 		"clean":
 			_update_clean(w, dt)
 		"station":
+			# Statistique seulement (succès « Parc d'attractions ») : postes tenus aujourd'hui. Avant la chaîne : placée
+			# au milieu, elle la coupait (guichets, boutiques et soins ne comptaient plus, du 01/12 au 02/12).
+			if w.tile() == w.task["tile"]:
+				_postes_du_jour[str(w.task.get("kind", ""))] = true
 			if w.tile() != w.task["tile"]:
 				_set_path(w, w.task["tile"])
 			elif w.task["kind"] == "intendance":
 				_embellir(w, dt)
-			if w.tile() == w.task["tile"]:
-				_postes_du_jour[str(w.task.get("kind", ""))] = true
 			elif w.task["kind"] in ["shop", "ticket"]:
 				staffed_time[w.task["obj"]] = staffed_time.get(w.task["obj"], 0.0) + dt
 				if w.task["kind"] == "shop" and w.card.metier["id"] == "vendeur":
