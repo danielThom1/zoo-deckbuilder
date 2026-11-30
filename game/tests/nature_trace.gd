@@ -43,6 +43,8 @@ func _init() -> void:
 		var taches := midi
 		print("   en main %s | réservés %d | chantiers %s | stock %s | tâches à midi %s | plans %d" % [str(p.contracts.map(func(c): return c["id"])),
 			p.pending_installs.size(), str(chantiers), str(p.stock.keys().map(func(k): return "%s %d" % [k, int(p.stock[k])])), str(taches), ai.plans.size()])
+		if args.has("marche") and ai.zoo_rect.size != Vector2i.ZERO:
+			print("   agrandissements possibles : %d (murs %.0f %%, en cours %s, faits %d)" % [ai._extension_rects().size(), ai._walls_progress() * 100.0, str(ai._extending()), ai.agrandissements])
 		if args.has("marche"):
 			for d in mt.market_contracts:
 				var plan: Dictionary = ai._compute_plan(d)

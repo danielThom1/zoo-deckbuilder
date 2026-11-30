@@ -47,8 +47,14 @@ func _init() -> void:
 				var raisons: Array = []
 				for c in p.contracts:
 					raisons.append("%s (%s)" % [c["id"], "place dans l'enceinte" if not p.enclosure_site(c).is_empty() else "aucune place"])
-				print("%s g%d J%d : rép %3d, animaux %d, contrats en main %d, ouvert j%d, argent %d, parc %s | %s" % [mode, g, k, int(p.reputation()), arrives,
-					p.contracts.size(), ouverture[k], int(p.money), str(ai.zoo_rect.size), ", ".join(raisons)])
+				var src := {}
+				for cle in p.rep_sources:
+					src[cle] = roundi(float(p.rep_sources[cle]))
+				var conts := {}
+				for a in p.animals.filter(func(x): return x.arrived):
+					conts[a.def["continent"]] = int(conts.get(a.def["continent"], 0)) + 1
+				print("%s g%d J%d : rép %3d, animaux %d, contrats en main %d, ouvert j%d, argent %d, parc %s | %s | sources %s | continents %s | collaborateurs %d | intendance %s" % [mode, g, k, int(p.reputation()), arrives,
+					p.contracts.size(), ouverture[k], int(p.money), str(ai.zoo_rect.size), ", ".join(raisons), src, conts, p.all_employees().size(), p.has_building("intendance")])
 				tot["rep"] += p.reputation()
 				tot["animaux"] += arrives
 				tot["contrats"] += p.contracts.size()
