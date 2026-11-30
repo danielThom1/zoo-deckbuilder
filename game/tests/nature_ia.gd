@@ -2,6 +2,7 @@ extends SceneTree
 ## Pourquoi l'IA est faible en Réserve naturelle : mêmes graines en course et en nature, 4 IA du niveau difficile,
 ## relevé chaque soir (zoo ouvert, animaux arrivés, contrats en main non installés, argent, réputation) et à la fin.
 ## godot --headless --path game --script res://tests/nature_ia.gd -- [--graines=1,2,3] [--jours=10] [--modes=course,nature]
+##   [--forcer=fast_expand:false;taille_zoo:moyen]
 
 func _init() -> void:
 	var args := {}
@@ -16,6 +17,17 @@ func _init() -> void:
 		for g in graines:
 			var data := ModesPartie.appliquer(GameData.load_all(), mode)
 			var strats: Array = strategies.slice(0, 4).map(func(s): return ModesPartie.strategie(s, mode))
+			# --forcer=fast_expand:false;taille_zoo:moyen : réglages imposés aux 4 IA, pour comparer
+			if args.has("forcer"):
+				for st in strats:
+					for paire in str(args["forcer"]).split(";"):
+						var kv := paire.split(":")
+						var v: Variant = kv[1]
+						if v == "true" or v == "false":
+							v = v == "true"
+						elif str(v).is_valid_float():
+							v = float(v)
+						st[kv[0]] = v
 			var mt := Match.new(data, g, 4, -1, strats, [], mode)
 			while mt.phase == "draft":
 				mt.pick_draft(mt.ai_choice())

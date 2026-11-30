@@ -44,6 +44,9 @@ static func strategie(strat, mode: String):
 	if strat == null or mode != "nature":
 		return strat
 	var s: Dictionary = strat.duplicate(true)
-	s["taille_zoo"] = "grand"
+	s["taille_zoo"] = str(s.get("taille_nature", "grand"))  # « taille_nature » : essais de mesure (tests/nature_ia.gd)
 	s["agrandir"] = true
+	# Camp amélioré d'abord : en course, les aménagements rattrapent un contrat raté ; ici, un contrat dont le motif tient
+	# dans le parc doit être pris quand il passe. Mesure (30/11, 6 cartes, jour 10) : réputation 37,0 → 43,9.
+	s["fast_expand"] = false
 	return s

@@ -856,7 +856,9 @@ func on_night_stage(stage: String) -> void:
 
 
 func _night_contracts() -> void:
-	if _fast_expand_actif():
+	# Camp amélioré d'abord… sauf sans aménageur quand un contrat du marché tient déjà dans le terrain : il ne reviendra
+	# peut-être pas, et personne ne pourra créer son motif ailleurs.
+	if _fast_expand_actif() and (_has_landscaper() or not g.market_contracts.any(func(d): return not g.has_species(d["id"]) and _natural_fit(d))):
 		return
 	# Contrats (jusqu'à 2 par nuit, le 2e plus cher)
 	for attempt in 2:
@@ -2065,6 +2067,8 @@ func _maybe_extend() -> void:
 				_start_extension(ext["rect"], "pour accueillir : " + str(def["nom"]))
 				return
 	# Aucun contrat possible dans ce parc : on l'agrandit vers un terrain qui convient à un animal du marché.
+	# (Essayé le 30/11 et retiré : faire de même avec un animal déjà là, sans aménageur et avec de l'argent ; sans effet
+	# mesuré, l'enceinte n'étant pas finie avant le jour 10.)
 	if _sans_animal():
 		for def in g.market_contracts:
 			if _plan_enclosure(def).is_empty() and g.money >= _money_cost(def) * 0.5:

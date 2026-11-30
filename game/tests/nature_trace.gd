@@ -46,7 +46,8 @@ func _init() -> void:
 		if args.has("marche"):
 			for d in mt.market_contracts:
 				var plan: Dictionary = ai._compute_plan(d)
-				print("   %-22s %s coût %s | près du camp %s | dans le parc %s | agrandir %s" % [d["id"], d["palier"], str(d["cout"]), str(ai._natural_fit(d)),
-					"oui" if not plan.is_empty() else "non", str(ai._can_extend_for(d))])
+				var cout := ai._money_cost(d)
+				print("   %-22s %s coût %s | près du camp %s | dans le parc %s | agrandir %s | effort %.1f j | note %.1f | erreur '%s' | plancher %d" % [d["id"], d["palier"], str(d["cout"]), str(ai._natural_fit(d)),
+					"oui" if not plan.is_empty() else "non", str(ai._can_extend_for(d)), ai._effort_days(d), ai._contract_score(d, cout), p.contract_error(d), int(ai._cash_floor())])
 		mt.start_next_day()
 	quit()
