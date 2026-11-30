@@ -485,7 +485,19 @@ Certaines box et certains opérateurs (connexion 4G/5G, fibre en « IP partagée
 
 3. Publier les succès dans Steamworks (bouton « Publish »).
 
-**Étapes suivantes** : multijoueur par Steam (salons, invitations d'amis, relais), sauvegarde dans le nuage (Auto-Cloud, réglée dans Steamworks : `sauvegarde.txt`, `statistiques.json`, `reglages.cfg`), puis mise en ligne des versions (SteamPipe).
+**Étape 2 faite (30/11/2026) : multijoueur par Steam.**
+- **Dans le salon** (Steam actif) : « Créer un salon Steam » ouvre un salon réservé aux amis, puis la fenêtre d'invitation de Steam.
+- **Pour l'ami** : il rejoint en acceptant l'invitation dans Steam, ou par « Rejoindre la partie » sur votre nom dans sa liste d'amis. Le jeu ouvre le salon et rejoint seul. Si le jeu était fermé, Steam le lance avec le salon en paramètre (`+connect_lobby`).
+- **Réseau** : la connexion passe par le relais de Steam. Il n'y a ni adresse, ni port, ni box, ni VPN à régler. La partie se déroule exactement comme par adresse IP, et ce mode-là reste proposé en dessous.
+- **Code** : `Reseau.heberger_steam`, `rejoindre_steam`, `inviter_amis` (`SteamMultiplayerPeer`) ; `SteamZoo.lobby_en_attente` et `main._invitation_steam`. Test : `godot --headless --path game --script res://tests/steam_salon.gd -- --steam` (Steam lancé).
+- **Essai à deux avant d'avoir le numéro Steam** :
+  1. Mettez `"actif": true` dans `data/steam.json` (numéro 480), exportez, et donnez ce `.exe` à votre ami.
+  2. Lancez le jeu tous les deux, Steam ouvert ; vous devez être amis sur Steam. Vous apparaîtrez « en train de jouer à Spacewar », c'est normal.
+  3. Créez le salon Steam et invitez votre ami. Il accepte l'invitation dans Steam pendant que son jeu est ouvert.
+  4. Avec le numéro 480, une invitation acceptée alors que le jeu est fermé lancerait Spacewar, pas ZooLife : cela ne marchera qu'avec le vrai numéro.
+  5. Remettez `"actif": false` avant d'envoyer une version à d'autres testeurs.
+
+**Étapes suivantes** : sauvegarde dans le nuage (Auto-Cloud, réglée dans Steamworks : `sauvegarde.txt`, `statistiques.json`, `reglages.cfg`), puis mise en ligne des versions (SteamPipe).
 
 ### Avant la sortie
 **Indispensable**

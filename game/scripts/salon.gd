@@ -17,6 +17,7 @@ var bouton_lancer: Button
 var case_ia: CheckBox
 var case_difficile: CheckBox
 var case_nature: CheckBox
+var bouton_inviter: Button
 
 
 func _init(r: Reseau) -> void:
@@ -40,13 +41,21 @@ func _ready() -> void:
 	var v: VBoxContainer = f["corps"]
 	v.add_child(_texte("Votre nom"))
 	champ_pseudo = LineEdit.new()
-	champ_pseudo.text = "Directeur"
+	champ_pseudo.text = SteamZoo.pseudo.left(16) if SteamZoo.actif and SteamZoo.pseudo != "" else "Directeur"
 	champ_pseudo.max_length = 16
 	v.add_child(champ_pseudo)
 
 	choix = VBoxContainer.new()
 	choix.add_theme_constant_override("separation", 10)
 	v.add_child(choix)
+	# Par Steam : ni adresse ni port, les amis rejoignent par invitation (relais de Steam)
+	if SteamZoo.actif:
+		var steam_b := Composants.bouton("Créer un salon Steam", "BoutonPrincipal")
+		steam_b.custom_minimum_size.y = 42
+		steam_b.pressed.connect(_heberger_steam)
+		choix.add_child(steam_b)
+		choix.add_child(_texte("Vos amis Steam vous rejoignent par invitation, ou par « Rejoindre la partie » sur votre nom dans leur liste d'amis. Pas d'adresse ni de port à régler.", true))
+		choix.add_child(_texte("Ou par adresse IP"))
 	var ligne_h := HBoxContainer.new()
 	ligne_h.add_theme_constant_override("separation", 8)
 	choix.add_child(ligne_h)
@@ -83,6 +92,11 @@ func _ready() -> void:
 	attente.add_child(_texte("Joueurs"))
 	liste = VBoxContainer.new()
 	attente.add_child(liste)
+	bouton_inviter = Composants.bouton("Inviter des amis (Steam)", "BoutonSecondaire")
+	bouton_inviter.custom_minimum_size.y = 38
+	bouton_inviter.visible = false
+	bouton_inviter.pressed.connect(func(): reseau.inviter_amis())
+	attente.add_child(bouton_inviter)
 	case_ia = CheckBox.new()
 	case_ia.text = "Compléter jusqu'à 4 joueurs avec des IA"
 	case_ia.button_pressed = true
@@ -165,6 +179,44 @@ Port ouvert sur la box. Adresse à donner par Internet : %s%s" % [publique, "" i
 		else:
 			statut.text = _adresses_texte + "
 Ouverture automatique impossible (%s) : redirigez le port à la main ou utilisez Tailscale." % erreur)
+
+
+func _heberger_steam() -> void:
+	reseau.pseudo = champ_pseudo.text.strip_edges()
+	statut.add_theme_color_override("font_color", UiTokens.TEXTE_SECONDAIRE)
+	statut.text = "Création du salon Steam…"
+	choix.visible = false
+	var err: String = await reseau.heberger_steam()
+	if err != "":
+		statut.add_theme_color_override("font_color", UiTokens.NEGATIF)
+		statut.text = err
+		choix.visible = true
+		return
+	attente.visible = true
+	bouton_inviter.visible = true
+	statut.text = "Salon Steam ouvert. Invitez vos amis : ils apparaîtront ici en rejoignant."
+	reseau.inviter_amis()
+
+
+## Invitation Steam acceptée (main._invitation_steam) : rejoint le salon de l'ami.
+func rejoindre_par_steam(lobby: int) -> void:
+	if not is_node_ready():
+		await ready
+	reseau.pseudo = champ_pseudo.text.strip_edges()
+	statut.add_theme_color_override("font_color", UiTokens.TEXTE_SECONDAIRE)
+	statut.text = "Connexion au salon Steam de votre ami…"
+	choix.visible = false
+	var err: String = await reseau.rejoindre_steam(lobby)
+	if err != "":
+		statut.add_theme_color_override("font_color", UiTokens.NEGATIF)
+		statut.text = err
+		choix.visible = true
+		return
+	attente.visible = true
+	case_ia.visible = false
+	case_difficile.visible = false
+	case_nature.visible = false
+	bouton_lancer.visible = false
 
 
 func _rejoindre() -> void:

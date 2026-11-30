@@ -1,6 +1,7 @@
 class_name Reseau
 extends Node
-## Connexion multijoueur (ENet : un joueur héberge). L'hôte donne la cadence : dix fois par seconde, il envoie à tous une
+## Connexion multijoueur : par adresse IP (ENet) ou par salon Steam (SteamMultiplayerPeer, relais de Steam, invitations
+## d'amis ; seulement si SteamZoo.actif). Dans les deux cas un joueur héberge, et tout le reste est identique. L'hôte donne la cadence : dix fois par seconde, il envoie à tous une
 ## « trame » : les ordres reçus et le nombre de pas de temps à jouer. Tout le monde, hôte compris, applique les mêmes trames
 ## dans le même ordre. L'hôte décide aussi quand la partie avance : 20 s de préparation, joueurs prêts, délais de choix.
 
@@ -148,6 +149,74 @@ func quitter() -> void:
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
+	if lobby_steam != 0 and SteamZoo.actif:
+		Engine.get_singleton("Steam").leaveLobby(lobby_steam)
+	lobby_steam = 0
+
+
+# --- Par Steam ----------------------------------------------------------------------------------------------------
+
+var lobby_steam := 0  # salon Steam en cours (0 : aucun)
+
+
+## Hôte par Steam : crée un salon réservé aux amis, puis l'hôte reçoit les connexions par le relais de Steam.
+## Renvoie "" ou la raison de l'échec.
+func heberger_steam() -> String:
+	if not SteamZoo.actif:
+		return "Steam n'est pas actif."
+	var steam := Engine.get_singleton("Steam")
+	steam.createLobby(SteamZoo.SALON_AMIS, MAX_JOUEURS)
+	var r: Array = await steam.lobby_created
+	if int(r[0]) != 1:
+		return "Steam n'a pas pu créer le salon (code %d)." % int(r[0])
+	lobby_steam = int(r[1])
+	steam.setLobbyData(lobby_steam, "jeu", "zoolife")
+	steam.setLobbyData(lobby_steam, "version", version_jeu())
+	var peer = ClassDB.instantiate("SteamMultiplayerPeer")
+	var err: int = peer.host_with_lobby(lobby_steam)
+	if err != OK:
+		quitter()
+		return "Impossible d'héberger par Steam (erreur %d)." % err
+	multiplayer.multiplayer_peer = peer
+	est_hote = true
+	joueurs = [{"id": 1, "pseudo": pseudo}]
+	if not multiplayer.peer_disconnected.is_connected(_depart):
+		multiplayer.peer_disconnected.connect(_depart)
+	liste_changee.emit()
+	return ""
+
+
+## Rejoindre le salon Steam d'un ami (invitation acceptée, ou « Rejoindre la partie » dans la liste d'amis).
+func rejoindre_steam(lobby: int) -> String:
+	if not SteamZoo.actif:
+		return "Steam n'est pas actif."
+	var steam := Engine.get_singleton("Steam")
+	steam.joinLobby(lobby)
+	var r: Array = await steam.lobby_joined
+	if int(r[3]) != 1:
+		return "Impossible de rejoindre ce salon Steam (code %d)." % int(r[3])
+	lobby_steam = lobby
+	var v := str(steam.getLobbyData(lobby, "version"))
+	if v != "" and v != version_jeu():
+		quitter()
+		return "Versions du jeu différentes : tout le monde doit avoir la même."
+	var peer = ClassDB.instantiate("SteamMultiplayerPeer")
+	var err: int = peer.connect_to_lobby(lobby)
+	if err != OK:
+		quitter()
+		return "Impossible de se connecter par Steam (erreur %d)." % err
+	multiplayer.multiplayer_peer = peer
+	if not multiplayer.connected_to_server.is_connected(_connecte):
+		multiplayer.connected_to_server.connect(_connecte)
+		multiplayer.connection_failed.connect(_echec_connexion)
+		multiplayer.server_disconnected.connect(_hote_parti)
+	return ""
+
+
+## Fait apparaître la fenêtre d'invitation de Steam (liste d'amis) pour le salon en cours.
+func inviter_amis() -> void:
+	if lobby_steam != 0 and SteamZoo.actif:
+		Engine.get_singleton("Steam").activateGameOverlayInviteDialog(lobby_steam)
 
 
 @rpc("any_peer", "reliable")
@@ -196,6 +265,8 @@ func lancer(completer_ia: bool, difficile: bool, mode := "course") -> void:
 	if not est_hote or joueurs.size() < 2:
 		return
 	multiplayer.multiplayer_peer.refuse_new_connections = true
+	if lobby_steam != 0:
+		Engine.get_singleton("Steam").setLobbyJoinable(lobby_steam, false)
 	var params := {"graine": randi() % 1000000000, "nb": MAX_JOUEURS if completer_ia else joueurs.size(), "difficile": difficile,
 		"mode": mode}
 	_demarrer.rpc(params)

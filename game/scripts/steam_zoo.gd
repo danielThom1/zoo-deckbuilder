@@ -10,15 +10,26 @@ class_name SteamZoo
 ## Rien ici ne touche à la partie : ni règle, ni hasard (replays et multijoueur inchangés).
 
 const FICHIER := "res://data/steam.json"
+const SALON_AMIS := 1  # Steam.LOBBY_TYPE_FRIENDS_ONLY : seuls les amis voient et rejoignent le salon
 
 static var actif := false
 static var app_id := 0
 static var pseudo := ""
 static var _steam: Object = null
+## Salon Steam à rejoindre (invitation acceptée, ou jeu lancé par Steam avec +connect_lobby) : main.gd ouvre le salon
+## multijoueur et le rejoint dès que le menu est affiché.
+static var lobby_en_attente := 0
+
+
+## Reçoit les signaux de Steam. Un nœud plutôt qu'une fonction anonyme : à la fermeture, Godot libère le nœud et
+## débranche le signal tout seul ; une fonction GDScript restée branchée sur Steam faisait planter le jeu en quittant.
+class Ecoute extends Node:
+	func _invitation(lobby: int, _ami: int) -> void:
+		SteamZoo.lobby_en_attente = lobby
 
 
 ## Appelé au démarrage (main._ready). Sans effet si Steam est absent ou désactivé.
-static func demarrer() -> void:
+static func demarrer(arbre: SceneTree = null) -> void:
 	if actif or _steam != null:
 		return
 	var args := OS.get_cmdline_user_args()
@@ -44,6 +55,17 @@ static func demarrer() -> void:
 	pseudo = str(s.getPersonaName())
 	print("Steam : connecté (application %d, %s)." % [app_id, pseudo])
 	recopier_succes()
+	# Invitation acceptée (ou « Rejoindre la partie » dans la liste d'amis) pendant que le jeu tourne
+	if arbre != null:
+		var e := Ecoute.new()
+		e.name = "SteamEcoute"
+		arbre.root.add_child.call_deferred(e)  # à la racine : survit aux changements de partie
+		s.join_requested.connect(e._invitation)
+	# Jeu lancé par Steam depuis une invitation : « +connect_lobby <numéro> » dans la ligne de commande
+	var ligne := OS.get_cmdline_args()
+	var k := ligne.find("+connect_lobby")
+	if k >= 0 and k + 1 < ligne.size() and ligne[k + 1].is_valid_int():
+		lobby_en_attente = int(ligne[k + 1])
 
 
 ## Nom du succès dans Steamworks pour un id de Statistiques.SUCCES (« premiere » → « ZL_PREMIERE »).

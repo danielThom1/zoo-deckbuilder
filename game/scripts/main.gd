@@ -156,6 +156,8 @@ var trade_card: Control  # carte « Bourse des ressources » du panneau de droit
 var tutoriel: Tutoriel  # tutoriel scénarisé en cours
 var menu_btn: Button
 var reseau: Reseau  # partie multijoueur en cours (null en solo)
+var couche_menu: CanvasLayer  # calque du menu (invitations Steam reçues au menu)
+var salon_ouvert: Salon
 var partie_reseau := {}
 var bandeau_multi: Label
 var a_selectionner: GameState.Card  # carte mobilisée, en attente de la trame qui fera apparaître l'ouvrier
@@ -269,7 +271,7 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	if not vitrine_fond:
 		Reglages.appliquer_langue()
-		SteamZoo.demarrer()  # sans effet hors Steam (voir scripts/steam_zoo.gd)
+		SteamZoo.demarrer(get_tree())  # sans effet hors Steam (voir scripts/steam_zoo.gd)
 	# Les captures gardent la fenêtre demandée et restent muettes.
 	if not args.has("shot") and not args.has("tuto-auto"):
 		Reglages.appliquer_fenetre()
@@ -332,6 +334,7 @@ func _ready() -> void:
 func _show_menu() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	couche_menu = layer
 	var menu := MenuPrincipal.new()
 	layer.add_child(menu)
 	Sons.musique("menu")
@@ -434,6 +437,7 @@ func _ouvrir_salon(layer: CanvasLayer) -> void:
 	r.name = "Reseau"  # même chemin sur toutes les machines : les messages réseau en dépendent
 	add_child(r)
 	var salon := Salon.new(r)
+	salon_ouvert = salon
 	salon.z_index = 10  # devant la ligne choisie du menu (z 2)
 	layer.add_child(salon)
 	salon.retour.connect(func():
@@ -2785,6 +2789,7 @@ func _process(delta: float) -> void:
 		_avancer_fond(delta)
 		return
 	if mt == null:
+		_invitation_steam()
 		_screenshot_check()
 		return
 	if hover_card and (not is_instance_valid(hover_src) or not hover_src.is_visible_in_tree() \
@@ -7596,6 +7601,17 @@ class IconeVitesse extends Control:
 			draw_colored_polygon(PackedVector2Array([Vector2(x, c.y - h / 2), Vector2(x + w + 1.5, c.y), Vector2(x, c.y + h / 2)]), col)
 		if vitesse == 8.0:
 			draw_rect(Rect2(Vector2(x0 + n * w + 1.0, c.y - h / 2), Vector2(2.5, h)), col)
+
+
+## Invitation Steam acceptée (ou jeu lancé depuis une invitation) : au menu, le salon s'ouvre et rejoint l'ami.
+func _invitation_steam() -> void:
+	if SteamZoo.lobby_en_attente == 0 or not is_instance_valid(couche_menu):
+		return
+	var lobby := SteamZoo.lobby_en_attente
+	SteamZoo.lobby_en_attente = 0
+	if not is_instance_valid(salon_ouvert):
+		_ouvrir_salon(couche_menu)
+	salon_ouvert.rejoindre_par_steam(lobby)
 
 
 ## Version anglaise : la traduction est retirée avant que Godot ne détruise les scripts (sinon plantage en quittant).
