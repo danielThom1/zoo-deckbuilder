@@ -217,6 +217,7 @@ static func _place_gold(map: GameMap, rng: RandomNumberGenerator) -> void:
 
 # --- Réserve naturelle : motifs garantis -----------------------------------------------------------------
 
+const MARGE_MOTIF := 3  # Réserve naturelle : cases entre un motif et le bord de la carte (clôtures et mur d'enceinte)
 const ECART_MOTIFS := 7.0  # distance minimale entre deux motifs gravés : ils se répartissent sur toute la carte
 
 
@@ -261,11 +262,18 @@ static func _case_libre(map: GameMap, x: int, y: int) -> bool:
 	return not map.start_zone.has_point(Vector2i(x, y)) and map.road[i] == 0 and map.tiles[i] != GameMap.MONTAGNE and map.tiles[i] != GameMap.MINE_OR
 
 
-## Le motif existe-t-il quelque part sur la carte (hors zone de départ, routes, or, montagnes) ?
+## Le motif existe-t-il quelque part sur la carte (hors zone de départ, routes, or, montagnes) à un endroit où l'on peut
+## l'enclore (01/12) : à MARGE_MOTIF cases au moins du bord de la carte (place des clôtures et du mur d'enceinte), et
+## un pourtour d'une case sans route, or ni zone de départ (une montagne y sert de mur) ?
 static func _motif_present(map: GameMap, variantes: Array, _c := Vector2.ZERO) -> bool:
 	for v in variantes:
-		for ay in map.h:
-			for ax in map.w:
+		var w := 0
+		var h := 0
+		for cell in v:
+			w = maxi(w, cell[0] + 1)
+			h = maxi(h, cell[1] + 1)
+		for ay in range(MARGE_MOTIF, map.h - h - MARGE_MOTIF + 1):
+			for ax in range(MARGE_MOTIF, map.w - w - MARGE_MOTIF + 1):
 				var ok := true
 				for cell in v:
 					var x: int = ax + cell[0]
@@ -273,9 +281,22 @@ static func _motif_present(map: GameMap, variantes: Array, _c := Vector2.ZERO) -
 					if not _case_libre(map, x, y) or map.tiles[map.idx(x, y)] != cell[2]:
 						ok = false
 						break
-				if ok:
+				if ok and _pourtour_enclosable(map, Rect2i(ax, ay, w, h)):
 					return true
 	return false
+
+
+## Pourtour d'une case autour du motif : de quoi poser une clôture (ou s'appuyer sur une montagne).
+static func _pourtour_enclosable(map: GameMap, r: Rect2i) -> bool:
+	var g := r.grow(1)
+	for y in range(g.position.y, g.end.y):
+		for x in range(g.position.x, g.end.x):
+			if r.has_point(Vector2i(x, y)):
+				continue
+			var i := map.idx(x, y)
+			if map.start_zone.has_point(Vector2i(x, y)) or map.road[i] != 0 or map.tiles[i] == GameMap.MINE_OR:
+				return false
+	return true
 
 
 static func _nb_atteignables(map: GameMap) -> int:
@@ -305,8 +326,8 @@ static func _graver_motifs(map: GameMap, rng: RandomNumberGenerator, especes: Ar
 			w = maxi(w, cell[0] + 1)
 			h = maxi(h, cell[1] + 1)
 		for essai in 800:
-			var ax := rng.randi_range(1, map.w - w - 1)
-			var ay := rng.randi_range(1, map.h - h - 1)
+			var ax := rng.randi_range(MARGE_MOTIF, map.w - w - MARGE_MOTIF)
+			var ay := rng.randi_range(MARGE_MOTIF, map.h - h - MARGE_MOTIF)
 			var centre := Vector2(ax + w / 2.0, ay + h / 2.0)
 			if centre.distance_to(c) < 7.0 or (essai < 600 and centres.any(func(o): return o.distance_to(centre) < ECART_MOTIFS)):
 				continue

@@ -1610,14 +1610,18 @@ func _choisir_parc(sizes: Array, camp_c: Vector2, fit: Array, evolutif: bool) ->
 	var m := g.map
 	for size in sizes:
 		var cands := []
-		for y in range(1, m.h - size.y - 1, 2):
-			for x in range(1, m.w - size.x - 1, 2):
-				var r := Rect2i(Vector2i(x, y), size)
-				if r.intersects(m.camp.grow(2)):
-					continue
-				var sc := _zoo_score(r, camp_c, fit)
-				if sc < INF:
-					cands.append([sc + g.rng.randf() * 6.0, r])
+		# Réserve naturelle (01/12) : le parc couché ou debout, au choix ; les motifs ne bougent pas, autant les englober
+		var formes: Array = [size, Vector2i(size.y, size.x)] if mt.mode == "nature" and size.x != size.y else [size]
+		var cote := mini(size.x, size.y)
+		for y in range(1, m.h - cote - 1, 2):
+			for x in range(1, m.w - cote - 1, 2):
+				for forme: Vector2i in formes:
+					var r := Rect2i(Vector2i(x, y), forme)
+					if r.end.x > m.w - 1 or r.end.y > m.h - 1 or r.intersects(m.camp.grow(2)):
+						continue
+					var sc := _zoo_score(r, camp_c, fit)
+					if sc < INF:
+						cands.append([sc + g.rng.randf() * 6.0, r])
 		cands.sort_custom(func(a, b): return a[0] < b[0])
 		for c in cands.slice(0, 12):
 			var ent := _find_entrance(c[1], camp_c)
