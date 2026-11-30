@@ -1988,7 +1988,9 @@ func _plan_enclosure(def: Dictionary) -> Dictionary:
 		_plan_cache.clear()
 	if not _plan_cache.has(def["id"]):
 		var plan := _compute_plan(def)
-		if plan.is_empty() and g.animals.is_empty() and _walls_progress() >= 0.6:
+		# (02/12) : dès le choix du parc, plus après 60 % des murs. Sur la carte 352491, le Koï et l'Ara (motifs avec de
+		# l'eau) tenaient dans le parc des 4 IA, mais sans plan d'enclos avant les murs : les rivaux les prenaient.
+		if plan.is_empty() and g.animals.is_empty() and (_walls_progress() >= 0.6 or _opt("eau_tot")):
 			# Encore aucun animal et, sur la terre ferme, aucune place : on accepte quelques clôtures sur l'eau (parc plein
 			# d'eau, sinon l'IA n'achète aucun contrat de la partie). Pas d'emblée, pas après le premier animal, et une fois
 			# par jour seulement : chaque emplacement admis demande un calcul d'aménagements coûteux (refait à chaque
@@ -2050,8 +2052,8 @@ func _compute_plan(def: Dictionary, park := Rect2i(), scan := Rect2i(), avec_eau
 				var shared := 0
 				var eau := 0
 				for t in _ring(outer):
-					if walls.has(t):
-						shared += 2  # le mur de l'enceinte sert de côté : aucune clôture à construire
+					if walls.has(t) or (_opt("montagne_cote") and g.is_mountain(t)):
+						shared += 2  # le mur de l'enceinte (ou une montagne) sert de côté : aucune clôture à construire
 						continue
 					if fence_tiles.has(t):
 						shared += 1  # clôture commune avec un enclos voisin
@@ -2618,7 +2620,7 @@ func _wants_enclos(out: Array) -> void:
 				out.append(["amenagement", step, c[0]])
 		var walls := _usable_walls()
 		for t in p["ring"]:
-			if g.site_at(t) == null and not walls.has(t):
+			if g.site_at(t) == null and not walls.has(t) and not g.is_mountain(t):
 				out.append(["batiment", g.building_def("enclos"), t])
 		var ring_left := _ring_left(p)
 		var decor: String = p["def"].get("decor", "")
