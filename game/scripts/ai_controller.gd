@@ -69,7 +69,6 @@ const PROFONDEURS := [6, 9, 12]  # cases gagnées d'un côté à chaque agrandis
 ## Sans Paysagiste ni Terrassier, un motif ne s'obtient qu'en englobant le terrain tel qu'il est : l'IA va le chercher
 ## plus loin (14/11 : passé le jour 5 ou 6, ces IA n'installaient presque plus d'animaux).
 const PROFONDEURS_SANS_AMENAGEUR := [6, 9, 12, 15, 18]
-const GOUT_ECART := 0.8  # goûts de l'IA pour les espèces au choix du parc : ×(1 ± 0,4)
 
 var mt: Match
 var g: GameState
@@ -1652,12 +1651,8 @@ func _choose_zoo() -> void:
 	var sizes: Array = [ZOO_SIZES["grand"] if mode == "evolutif" else ZOO_SIZES.get(mode, ZOO_SIZES["moyen"])]
 	sizes.append_array([ZOO_SIZES["moyen"], ZOO_SIZES["petit"]])
 	var fit := _pattern_fit_maps()
-	# Goûts de l'IA (02/12) : chaque espèce du choix pèse ×0,6 à ×1,4 selon un tirage propre à ce joueur. Les 4 IA d'une
-	# carte de Réserve choisissaient le même parc et se disputaient les mêmes 3 contrats.
-	_gouts.clear()
-	if _opt("gouts_parc"):
-		for f in fit:
-			_gouts[f["def"]["id"]] = 1.0 + (g.rng.randf() - 0.5) * GOUT_ECART
+	# (Essayé le 02/12 et retiré : des goûts propres à chaque IA, ×0,6 à ×1,4 par espèce, pour que les 4 IA ne prennent
+	# pas le même parc ; aucun effet mesuré sur 100 cartes.)
 	for passe in (2 if mode == "evolutif" else 1):
 		if _choisir_parc(sizes, camp_c, fit, mode == "evolutif" and passe == 0):
 			return
@@ -1851,9 +1846,6 @@ func _carte_motif(def: Dictionary) -> PackedInt32Array:
 	return best
 
 
-var _gouts := {}  # espèce -> poids dans le choix du parc (_choose_zoo)
-
-
 func _zoo_score(r: Rect2i, camp_c: Vector2, fit: Array) -> float:
 	# Un bâtiment déjà posé sur le pourtour (mine, entrepôt, marché) empêcherait de fermer l'enceinte.
 	if not g.sites.is_empty() and _ring(r).any(func(t): return g.site_at(t) != null):
@@ -1886,12 +1878,11 @@ func _zoo_score(r: Rect2i, camp_c: Vector2, fit: Array) -> float:
 		for y in range(zone.position.y, zone.end.y - 2):
 			for x in range(zone.position.x, zone.end.x - 2):
 				b = mini(b, f["best"][y * m.w + x])
-		var gout: float = _gouts.get(f["def"]["id"], 1.0)
 		if nature:
 			# Sans aménagement, seul un motif présent tel quel compte ; une espèce commune pèse un peu plus (moins chère).
-			bonus += ((60.0 if f["def"]["palier"] == "T1" else 45.0) if b == 0 else 0.0) * gout
+			bonus += (60.0 if f["def"]["palier"] == "T1" else 45.0) if b == 0 else 0.0
 		else:
-			bonus += maxf(0.0, float(f["def"]["motif"].size() - b)) * 4.0 * gout
+			bonus += maxf(0.0, float(f["def"]["motif"].size() - b)) * 4.0
 	# (Essayé le 02/12 et retiré : +25 par motif de plus d'un même continent dans le parc ; −1,3 sur 26 cartes.)
 	return camp_c.distance_to(Vector2(r.get_center())) + water * 3.0 + bad * 2.0 - bonus
 
