@@ -6,6 +6,8 @@ extends SceneTree
 ##
 ##   godot --headless --path game --script res://tests/evolution.gd -- --total=1000
 ## --total : nombre de parties de l'étude (ou lancer_etude.bat à la racine). --jobs=N : processus en parallèle.
+## --mode=nature : parties en Réserve naturelle ; fichiers à part (rapport_etude_nature.md, etude_reprise_nature.json,
+## data/ia_niveaux_nature.json, data/ia_evolution_nature.json), sans replays d'étude.
 ## Écrit rapport_etude.md à la racine, mis à jour à chaque génération, et game/data/ia_evolution.json (meilleures stratégies).
 ## Après la finale : game/data/ia_niveaux.json, trois niveaux d'IA (facile, moyen, difficile) mesurés en finale.
 ##   --ia=auto (par défaut) : ils ne remplacent ceux du jeu que si la finale est au moins aussi solide (80 % de ses
@@ -21,8 +23,13 @@ const PARTIES_PAR_GENOME := 6
 const PARTIES_PAR_GENOME_LONGUE := 12  # à partir de 2000 parties : moins de chance dans la sélection
 const ETUDE_LONGUE := 2000
 const VIVANT := "etude_vivante"
-const REPRISE := "etude_reprise.json"  # à la racine du dépôt
-const NIVEAUX := "res://data/ia_niveaux.json"
+## Fichiers de l'étude : ceux de la Réserve naturelle (--mode=nature) portent le suffixe « _nature », pour ne pas
+## toucher à l'étude de la partie classique.
+var REPRISE := "etude_reprise.json"  # à la racine du dépôt
+var NIVEAUX := "res://data/ia_niveaux.json"
+var RAPPORT := "rapport_etude.md"  # à la racine du dépôt
+var EVOLUTION := "res://data/ia_evolution.json"
+var mode_etude := "course"  # --mode=nature : parties en Réserve naturelle
 const STRATEGIES_PAR_NIVEAU := 4
 const PARTIES_DE_PRUDENCE := 12.0
 const PARTIES_PAR_PROCESSUS := 40  # puis le processus est remplacé (mémoire qui monte au fil des parties)
@@ -95,7 +102,7 @@ var niveaux := {}  # niveau -> {"strategies", "victoires", "rep"}
 var mode_ia := "auto"  # --ia=auto|oui|non : remplacer les niveaux d'IA du jeu à la fin de l'étude
 var decision_ia := ""  # ce qui a été fait, pour le rapport
 var argent_ia := 0  # --argent=N : argent de départ de chaque IA (0 : celui des règles)
-const CANDIDAT := "ia_niveaux_candidat.json"  # à la racine, à côté du rapport
+var CANDIDAT := "ia_niveaux_candidat.json"  # à la racine, à côté du rapport
 
 
 func _init() -> void:
@@ -103,7 +110,14 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
-	data = GameData.load_all()
+	mode_etude = "nature" if str(args.get("mode", "course")) == "nature" else "course"
+	if mode_etude == "nature":
+		REPRISE = "etude_reprise_nature.json"
+		NIVEAUX = "res://data/ia_niveaux_nature.json"
+		RAPPORT = "rapport_etude_nature.md"
+		EVOLUTION = "res://data/ia_evolution_nature.json"
+		CANDIDAT = "ia_niveaux_nature_candidat.json"
+	data = ModesPartie.appliquer(GameData.load_all(), mode_etude)
 	argent_ia = int(args.get("argent", "0"))
 	# Un dossier par étude : deux études lancées en même temps ne lisent pas les résultats l'une de l'autre.
 	dir = ProjectSettings.globalize_path("user://evolution")
@@ -189,7 +203,7 @@ func _init() -> void:
 	var finale := maxi(4, total_parties - n_gen * par_generation)
 	total_parties = n_gen * par_generation + finale
 	DirAccess.make_dir_recursive_absolute(dir)
-	if etat.is_empty():
+	if etat.is_empty() and mode_etude == "course":  # les replays d'étude ne notent pas le mode : classique seulement
 		for chemin in Replay.chemins_zero():
 			DirAccess.remove_absolute(chemin)  # celles de l'étude précédente : d'autres règles
 	_signe_de_vie()
@@ -261,7 +275,7 @@ func _init() -> void:
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(f))
 	DirAccess.remove_absolute(dir)
-	print("Étude terminée en %d min. Rapport : %s" % [int((Time.get_ticks_msec() - t0) / 60000), ProjectSettings.globalize_path("res://").path_join("../rapport_etude.md")])
+	print("Étude terminée en %d min. Rapport : %s" % [int((Time.get_ticks_msec() - t0) / 60000), ProjectSettings.globalize_path("res://").path_join("../" + RAPPORT)])
 	print("Pour continuer : -- --reprendre --total=N (%d parties au total jusqu'ici)." % (parties_avant + parties_jouees))
 	quit(0)
 
@@ -423,7 +437,7 @@ func _garnir_processus(voulus: int) -> void:
 	processus = processus.filter(func(p): return OS.is_process_running(p))
 	while processus.size() < voulus:
 		processus.append(OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
-			"--script", "res://tests/evolution.gd", "--", "--dir=" + dir, "--argent=%d" % argent_ia]))
+			"--script", "res://tests/evolution.gd", "--", "--dir=" + dir, "--argent=%d" % argent_ia, "--mode=" + mode_etude]))
 
 
 func _arreter_processus() -> void:
@@ -521,7 +535,8 @@ func _meilleures(pop: Array, order: Array) -> Array:
 		g["nom"] = "Apprise %d" % (k + 1)
 		g["explore"] = 0.0
 		out.append(g)
-	var fj := FileAccess.open("res://data/ia_evolution.json", FileAccess.WRITE)
+	out = out.map(_pour_le_mode)
+	var fj := FileAccess.open(EVOLUTION, FileAccess.WRITE)
 	fj.store_string(JSON.stringify({"_note": "Meilleures stratégies trouvées par tests/evolution.gd.", "strategies": out}, "  "))
 	fj.close()
 	return out
@@ -572,7 +587,8 @@ func _play(seed: int, genomes: Array) -> Dictionary:
 			var d: Dictionary = (gn as Dictionary).duplicate(true) if gn is Dictionary else {}
 			d["argent_depart"] = argent_ia
 			return d)
-	var m := Match.new(data, seed, 4, -1, genomes)
+	genomes = genomes.map(func(gn): return ModesPartie.strategie(_pour_le_mode(gn), mode_etude))
+	var m := Match.new(data, seed, 4, -1, genomes, [], mode_etude)
 	m.advance_ai_draft()
 	while not m.game_over:
 		if m.phase == "day":
@@ -619,6 +635,17 @@ func _play(seed: int, genomes: Array) -> Dictionary:
 		"tetes": tetes, "ecart": finales.max() - finales.min()}
 	m.dispose()
 	return out
+
+
+## Réserve naturelle : ModesPartie.strategie impose la taille de parc « taille_nature » (grand par défaut) ; l'étude
+## lui donne la taille du génome, pour que la taille du parc s'apprenne aussi dans ce mode.
+func _pour_le_mode(gn: Variant) -> Variant:
+	if mode_etude != "nature" or not gn is Dictionary:
+		return gn
+	var d: Dictionary = (gn as Dictionary).duplicate(true)
+	if d.has("taille_zoo"):
+		d["taille_nature"] = d["taille_zoo"]
+	return d
 
 
 ## Écriture parfois refusée par Windows (antivirus, indexation) : on réessaie. Une erreur de script bloquerait le
@@ -729,7 +756,7 @@ func _ecrire_niveaux(classement: Array) -> void:
 			n_tot += int(e["n"])
 			w_tot += int(e["wins"])
 			r_tot += float(e["rep"])
-			var g: Dictionary = genomes_finale[e["nom"]].duplicate(true)
+			var g: Dictionary = _pour_le_mode(genomes_finale[e["nom"]].duplicate(true))
 			g["explore"] = 0.0
 			strategies.append(g)
 		niveaux[niv] = {"victoires": float(w_tot) / maxi(1, n_tot), "rep": r_tot / maxi(1, n_tot), "noms": parts.map(func(e): return e["nom"]), "strategies": strategies}
@@ -753,9 +780,9 @@ func _ecrire_niveaux(classement: Array) -> void:
 	if remplacer:
 		decision_ia = "Installés dans le jeu (finale de %d parties%s)." % [finale, "" if finale_actuelle == 0 else ", contre %d pour les précédents" % finale_actuelle]
 	elif mode_ia == "non":
-		decision_ia = "Non installés (--ia=non) : les niveaux du jeu restent ceux d'avant. Ceux-ci sont dans %s, à copier dans game/data/ia_niveaux.json pour les adopter." % CANDIDAT
+		decision_ia = "Non installés (--ia=non) : les niveaux du jeu restent ceux d'avant. Ceux-ci sont dans %s, à copier dans game/data/%s pour les adopter." % [CANDIDAT, NIVEAUX.get_file()]
 	else:
-		decision_ia = "Non installés : leur finale (%d parties) est plus petite que celle des niveaux du jeu (%d), ils seraient moins sûrs. Ils sont dans %s, à copier dans game/data/ia_niveaux.json pour les adopter quand même." % [finale, finale_actuelle, CANDIDAT]
+		decision_ia = "Non installés : leur finale (%d parties) est plus petite que celle des niveaux du jeu (%d), ils seraient moins sûrs. Ils sont dans %s, à copier dans game/data/%s pour les adopter quand même." % [finale, finale_actuelle, CANDIDAT, NIVEAUX.get_file()]
 	print("Niveaux d'IA : " + decision_ia)
 
 
@@ -798,9 +825,10 @@ func _cumuler(r: Dictionary, genomes: Array) -> void:
 		base["rep"] += rep
 		if gagne and (record.is_empty() or int(r["day"]) < int(record["day"])):
 			record = {"day": int(r["day"]), "seed": int(r["seed"]), "rep": rep}
-			Replay.ecrire_etude(int(r["seed"]), genomes, i, int(r["day"]), rep)
+			if mode_etude == "course":
+				Replay.ecrire_etude(int(r["seed"]), genomes, i, int(r["day"]), rep)
 		# Une IA qui finit à 0 : la partie est gardée pour voir ce qu'elle a mal fait (3 au plus, montrée sur cette IA).
-		if rep < 1.0 and parties_a_zero < Replay.ZERO_MAX and int(r["winner"]) >= 0 and int(r["seed"]) != derniere_a_zero:
+		if mode_etude == "course" and rep < 1.0 and parties_a_zero < Replay.ZERO_MAX and int(r["winner"]) >= 0 and int(r["seed"]) != derniere_a_zero:
 			parties_a_zero += 1
 			derniere_a_zero = int(r["seed"])
 			Replay.ecrire_etude(int(r["seed"]), genomes, int(r["winner"]), int(r["day"]), float(r["joueurs"][int(r["winner"])]["rep"]), i, Replay.chemin_zero(parties_a_zero))
@@ -929,7 +957,7 @@ func _table(L: Array[String], titre: String, cat: String, texte := "") -> void:
 
 
 func _write_report(pop: Array, order: Array, scores: Array, history: Array, classement: Array) -> void:
-	var L: Array[String] = ["# Étude du jeu par l'IA qui apprend", ""]
+	var L: Array[String] = ["# Étude du jeu par l'IA qui apprend" + (" — Réserve naturelle" if mode_etude == "nature" else ""), ""]
 	if argent_ia > 0:
 		L.append_array(["Chaque IA commence avec **%d d'argent** (option --argent), comme les IA difficiles du jeu." % argent_ia, ""])
 	var fin: bool = not classement.is_empty()
@@ -1068,7 +1096,7 @@ func _write_report(pop: Array, order: Array, scores: Array, history: Array, clas
 		tot += float(sources[s])
 	for s in sources:
 		L.append("- %s : %d %%" % [s, roundi(100.0 * float(sources[s]) / maxf(1.0, tot))])
-	var f := FileAccess.open(ProjectSettings.globalize_path("res://").path_join("../rapport_etude.md"), FileAccess.WRITE)
+	var f := FileAccess.open(ProjectSettings.globalize_path("res://").path_join("../" + RAPPORT), FileAccess.WRITE)
 	if f:
 		f.store_string("\n".join(L) + "\n")
 		f.close()

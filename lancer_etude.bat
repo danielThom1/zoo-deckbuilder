@@ -20,10 +20,20 @@ echo Comptez environ 500 parties par heure sur le PC fixe (selon la puissance du
 echo Empechez le PC de se mettre en veille pendant l'etude. Fermer cette fenetre l'arrete :
 echo le rapport est mis a jour au fil de l'etude, rien n'est perdu.
 echo.
+echo Mode de jeu de l'etude :
+echo   C = partie classique        R = Reserve naturelle (fichiers a part : rapport_etude_nature.md,
+echo                                   game\data\ia_niveaux_nature.json, etude_reprise_nature.json)
+set "MODE=C"
+set /p "MODE=Mode ? (C/R) [C] : "
+set "MODE_JEU=course"
+set "SUFFIXE="
+if /i "%MODE%"=="R" set "MODE_JEU=nature"
+if /i "%MODE%"=="R" set "SUFFIXE=_nature"
+echo.
 set "OPTS="
 set "REPRENDRE=N"
-if not exist etude_reprise.json goto nouvelle
-echo Une etude precedente est enregistree (etude_reprise.json) : elle peut continuer
+if not exist etude_reprise%SUFFIXE%.json goto nouvelle
+echo Une etude precedente est enregistree (etude_reprise%SUFFIXE%.json) : elle peut continuer
 echo la ou elle s'est arretee, avec la meme population et les memes statistiques.
 set /p "REPRENDRE=Reprendre l'etude precedente ? (O/N) [N] : "
 if /i not "%REPRENDRE%"=="O" goto nouvelle
@@ -55,11 +65,11 @@ set /p "ARGENT=Argent de depart des IA ? [50] : "
 set /a JOBS=%NUMBER_OF_PROCESSORS%-2
 if %JOBS% LSS 1 set JOBS=1
 
-"%GODOT%" --headless --path game --script res://tests/evolution.gd -- %OPTS% --total=%PARTIES% --jobs=%JOBS% --fin=%FIN% --ia=%MODE_IA% --argent=%ARGENT%
+"%GODOT%" --headless --path game --script res://tests/evolution.gd -- %OPTS% --total=%PARTIES% --jobs=%JOBS% --fin=%FIN% --ia=%MODE_IA% --argent=%ARGENT% --mode=%MODE_JEU%
 
 echo.
-echo Termine. Le rapport est dans rapport_etude.md. Les niveaux d'IA sont dans game\data\ia_niveaux.json s'ils ont
-echo remplace les precedents, sinon dans ia_niveaux_candidat.json (le rapport dit lequel).
+echo Termine. Le rapport est dans rapport_etude%SUFFIXE%.md. Les niveaux d'IA sont dans game\data\ia_niveaux%SUFFIXE%.json
+echo s'ils ont remplace les precedents, sinon dans ia_niveaux%SUFFIXE%_candidat.json (le rapport dit lequel).
 echo Pour continuer cette etude plus tard, relancez ce fichier et repondez O a la reprise.
-if exist rapport_etude.md start "" rapport_etude.md
+if exist rapport_etude%SUFFIXE%.md start "" rapport_etude%SUFFIXE%.md
 pause

@@ -385,13 +385,16 @@ func _show_menu() -> void:
 ## Stratégies des IA d'un niveau : celles que l'étude a mesurées (data/ia_niveaux.json), sinon un repli.
 ## Repli : difficile, les stratégies apprises figées (ia_difficile.json) ; moyen, les stratégies écrites ;
 ## facile, la stratégie de base avec des choix au hasard.
-static func strategies_du_niveau(niveau: String) -> Array:
+static func strategies_du_niveau(niveau: String, mode := "course") -> Array:
 	if niveau == "":
 		return []
+	# Réserve naturelle : les niveaux de l'étude faite dans ce mode (data/ia_niveaux_nature.json), s'il y en a une
+	_mode_niveaux = mode if mode == "nature" and FileAccess.file_exists("res://data/ia_niveaux_nature.json") else "course"
 	# « etude » : les 4 meilleures stratégies de la dernière étude (data/ia_evolution.json, écrit à chaque génération),
 	# jouées avec le code actuel. Pour regarder la dernière version de l'IA (développement).
-	if niveau == "etude" and FileAccess.file_exists("res://data/ia_evolution.json"):
-		var ev = JSON.parse_string(FileAccess.get_file_as_string("res://data/ia_evolution.json"))
+	var evolution := "res://data/ia_evolution_nature.json" if mode == "nature" and FileAccess.file_exists("res://data/ia_evolution_nature.json") else "res://data/ia_evolution.json"
+	if niveau == "etude" and FileAccess.file_exists(evolution):
+		var ev = JSON.parse_string(FileAccess.get_file_as_string(evolution))
 		if ev is Dictionary and not ev.get("strategies", []).is_empty():
 			return ev["strategies"]
 	# Niveaux décalés (13/11, demande de l'utilisateur : les IA difficiles n'étaient pas assez fortes) :
@@ -416,8 +419,11 @@ static func _avec_argent(s, argent: int) -> Dictionary:
 
 
 ## Stratégies d'un niveau tel que l'étude l'a mesuré (data/ia_niveaux.json), sinon un repli.
+static var _mode_niveaux := "course"
+
+
 static func _strategies_etude(niveau: String) -> Array:
-	var chemin := "res://data/ia_niveaux.json"
+	var chemin := "res://data/ia_niveaux_nature.json" if _mode_niveaux == "nature" else "res://data/ia_niveaux.json"
 	if FileAccess.file_exists(chemin):
 		var lu = JSON.parse_string(FileAccess.get_file_as_string(chemin))
 		if lu is Dictionary and lu.get("niveaux", {}).has(niveau) and not lu["niveaux"][niveau]["strategies"].is_empty():
@@ -540,7 +546,7 @@ func _start(watch: bool) -> void:
 	if args.has("difficile"):
 		args["niveau"] = "difficile"
 	var niveau := str(args.get("niveau", "" if spectator else "moyen"))
-	var du_niveau := strategies_du_niveau(niveau)
+	var du_niveau := strategies_du_niveau(niveau, str(args.get("mode", "course")))
 	if not defi.is_empty():
 		strategies = Defis.strategies()
 	elif not du_niveau.is_empty():
