@@ -1213,7 +1213,7 @@ func _update_worker(w: Worker, dt: float) -> void:
 			_update_clean(w, dt)
 		"station":
 			# Statistique seulement (succès « Parc d'attractions ») : postes tenus aujourd'hui. Avant la chaîne : placée
-			# au milieu, elle la coupait (guichets, boutiques et soins ne comptaient plus, du 01/12 au 02/12).
+			# au milieu, elle la coupait (guichets, boutiques et soins ne comptaient plus, le 30/11 de 15 h 12 à 16 h 13).
 			if w.tile() == w.task["tile"]:
 				_postes_du_jour[str(w.task.get("kind", ""))] = true
 			if w.tile() != w.task["tile"]:

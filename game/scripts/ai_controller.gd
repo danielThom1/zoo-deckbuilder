@@ -596,7 +596,7 @@ func _prix_premier_animal() -> float:
 
 
 ## Contrat à acheter pour renouveler le marché (le moins cher), ou vide si un contrat du marché est réalisable, si un
-## enclos attend déjà son animal ou si l'argent manque. (Essayé le 02/12 : le même achat au Bureau des acquisitions,
+## enclos attend déjà son animal ou si l'argent manque. (Essayé le 30/11 : le même achat au Bureau des acquisitions,
 ## à moitié prix ; jamais déclenché, les IA bloquées n'ont pas les 22 pierres du Bureau.)
 func _a_renouveler() -> Dictionary:
 	if not _opt("renouveler") or zoo_rect.size == Vector2i.ZERO or _extending() or _walls_progress() < 1.0:
@@ -942,7 +942,7 @@ func _night_contracts() -> void:
 	_renouveler_marche()
 
 
-## Renouveler le marché (02/12) : aucun contrat du marché ne tient dans le parc, ni après un agrandissement, et l'argent
+## Renouveler le marché (30/11) : aucun contrat du marché ne tient dans le parc, ni après un agrandissement, et l'argent
 ## dort. Le marché ne change qu'aux achats : le contrat le moins cher est acheté sans enclos possible, sa place se
 ## remplit d'une autre espèce (Réserve naturelle surtout : 3 IA sur 4 restaient à 0 avec 500 d'argent sur la carte
 ## 569942, devant un marché figé dès la 4e nuit).
@@ -1651,7 +1651,7 @@ func _choose_zoo() -> void:
 	var sizes: Array = [ZOO_SIZES["grand"] if mode == "evolutif" else ZOO_SIZES.get(mode, ZOO_SIZES["moyen"])]
 	sizes.append_array([ZOO_SIZES["moyen"], ZOO_SIZES["petit"]])
 	var fit := _pattern_fit_maps()
-	# (Essayé le 02/12 et retiré : des goûts propres à chaque IA, ×0,6 à ×1,4 par espèce, pour que les 4 IA ne prennent
+	# (Essayé le 01/12 et retiré : des goûts propres à chaque IA, ×0,6 à ×1,4 par espèce, pour que les 4 IA ne prennent
 	# pas le même parc ; aucun effet mesuré sur 100 cartes.)
 	for passe in (2 if mode == "evolutif" else 1):
 		if _choisir_parc(sizes, camp_c, fit, mode == "evolutif" and passe == 0):
@@ -1883,7 +1883,7 @@ func _zoo_score(r: Rect2i, camp_c: Vector2, fit: Array) -> float:
 			bonus += (60.0 if f["def"]["palier"] == "T1" else 45.0) if b == 0 else 0.0
 		else:
 			bonus += maxf(0.0, float(f["def"]["motif"].size() - b)) * 4.0
-	# (Essayé le 02/12 et retiré : +25 par motif de plus d'un même continent dans le parc ; −1,3 sur 26 cartes.)
+	# (Essayé le 01/12 et retiré : +25 par motif de plus d'un même continent dans le parc ; −1,3 sur 26 cartes.)
 	return camp_c.distance_to(Vector2(r.get_center())) + water * 3.0 + bad * 2.0 - bonus
 
 
@@ -1991,7 +1991,7 @@ func _plan_enclosure(def: Dictionary) -> Dictionary:
 		_plan_cache.clear()
 	if not _plan_cache.has(def["id"]):
 		var plan := _compute_plan(def)
-		# (02/12) : dès le choix du parc, plus après 60 % des murs. Sur la carte 352491, le Koï et l'Ara (motifs avec de
+		# (30/11) : dès le choix du parc, plus après 60 % des murs. Sur la carte 352491, le Koï et l'Ara (motifs avec de
 		# l'eau) tenaient dans le parc des 4 IA, mais sans plan d'enclos avant les murs : les rivaux les prenaient.
 		if plan.is_empty() and g.animals.is_empty() and (_walls_progress() >= 0.6 or _opt("eau_tot")):
 			# Encore aucun animal et, sur la terre ferme, aucune place : on accepte quelques clôtures sur l'eau (parc plein
